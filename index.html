@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Wedding Puzzle Generator</title>
+<style>
+  :root {
+    --bg: #faf7f2;
+    --panel: #ffffff;
+    --ink: #3a3a3a;
+    --accent: #b08d57;     /* warm gold */
+    --accent-dark: #8a6d3f;
+    --line: #e6ddd0;
+    --soft: #f4eee4;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Georgia", "Times New Roman", serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+  }
+  header {
+    text-align: center;
+    padding: 32px 16px 8px;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 2.1rem;
+    font-weight: normal;
+    letter-spacing: 1px;
+    color: var(--accent-dark);
+  }
+  header p {
+    margin: 6px 0 0;
+    color: #8a7f70;
+    font-style: italic;
+  }
+  .wrap {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 24px;
+    max-width: 1200px;
+    margin: 16px auto 60px;
+    padding: 0 20px;
+  }
+  @media (max-width: 880px) {
+    .wrap { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+  }
+  .panel h2 {
+    margin: 0 0 14px;
+    font-size: 1.1rem;
+    font-weight: normal;
+    color: var(--accent-dark);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 8px;
+  }
+  label { display: block; font-size: 0.85rem; margin: 14px 0 5px; color: #6f6557; }
+  textarea, input[type="text"], input[type="number"], select {
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    font-family: inherit;
+    font-size: 0.95rem;
+    background: #fffdf9;
+    color: var(--ink);
+  }
+  textarea { min-height: 150px; resize: vertical; font-family: "Menlo", monospace; font-size: 0.85rem; }
+  .hint { font-size: 0.75rem; color: #9a8f80; margin-top: 4px; }
+  .row { display: flex; gap: 12px; }
+  .row > div { flex: 1; }
+  .seg {
+    display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-top: 6px;
+  }
+  .seg button {
+    flex: 1; border: none; background: #fff; padding: 10px; cursor: pointer;
+    font-family: inherit; font-size: 0.9rem; color: var(--ink); transition: background .15s;
+  }
+  .seg button.active { background: var(--accent); color: #fff; }
+  .controls-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+  .check { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: #6f6557; margin-top: 10px; }
+  .check input { width: auto; }
+  button.action {
+    width: 100%; margin-top: 18px; padding: 12px; border: none; border-radius: 8px;
+    background: var(--accent); color: #fff; font-family: inherit; font-size: 1rem;
+    cursor: pointer; letter-spacing: .5px; transition: background .15s;
+  }
+  button.action:hover { background: var(--accent-dark); }
+  button.secondary { background: var(--soft); color: var(--accent-dark); border: 1px solid var(--line); }
+  button.secondary:hover { background: #ece2d2; }
+  .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .btn-grid button { width: 100%; margin: 0; padding: 10px; font-size: 0.85rem; }
+
+  .preview-head { display:flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .preview-area {
+    margin-top: 16px;
+    background:
+      linear-gradient(45deg, #eee 25%, transparent 25%),
+      linear-gradient(-45deg, #eee 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #eee 75%),
+      linear-gradient(-45deg, transparent 75%, #eee 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    background-color: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px;
+    overflow: auto;
+    text-align: center;
+    min-height: 300px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .preview-area canvas { max-width: 100%; height: auto; }
+  .empty-note { color: #b3a899; font-style: italic; }
+  .clues { margin-top: 18px; display: none; }
+  .clues h3 { font-size: 1rem; color: var(--accent-dark); font-weight: normal; margin: 14px 0 6px; }
+  .clues ol { margin: 0; padding-left: 22px; font-size: 0.9rem; }
+  .clues li { margin-bottom: 4px; }
+  .clue-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 600px){ .clue-cols { grid-template-columns: 1fr; } }
+  .warn { color: #b5532f; font-size: 0.85rem; margin-top: 10px; }
+  .tag { display:inline-block; background: var(--soft); color: var(--accent-dark); padding: 2px 8px; border-radius: 20px; font-size: 0.75rem; }
+  details { margin-top: 14px; font-size: 0.85rem; }
+  details summary { cursor: pointer; color: var(--accent-dark); }
+  .color-row { display:flex; gap:14px; align-items:center; margin-top: 6px; flex-wrap: wrap; }
+  .color-row label { margin: 0; display: flex; align-items: center; gap: 6px; }
+  .color-row input[type=color]{ width: 36px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Wedding Puzzle Generator</h1>
+  <p>Crosswords &amp; word searches — saved as transparent PNGs</p>
+</header>
+
+<div class="wrap">
+  <!-- ============ CONTROLS ============ -->
+  <div class="panel">
+    <h2>1 · Your Words</h2>
+
+    <div class="seg" id="typeSeg">
+      <button data-type="crossword" class="active">Crossword</button>
+      <button data-type="wordsearch">Word Search</button>
+    </div>
+
+    <label id="wordsLabel">Words (one per line)</label>
+    <textarea id="words" spellcheck="false"></textarea>
+    <div class="hint" id="wordsHint">
+      For a crossword you can add a clue after a colon, e.g.<br>
+      <code>BRIDE: She wears white</code>
+    </div>
+
+    <div class="controls-row">
+      <button class="action secondary" style="margin:0;flex:1;" id="loadSample" type="button">Load wedding sample</button>
+    </div>
+
+    <h2 style="margin-top:24px;">2 · Style</h2>
+
+    <div class="row">
+      <div>
+        <label>Cell size (px)</label>
+        <input type="number" id="cellSize" value="44" min="20" max="120" />
+      </div>
+      <div>
+        <label>Font size (px)</label>
+        <input type="number" id="fontSize" value="22" min="8" max="90" />
+      </div>
+    </div>
+
+    <div class="color-row">
+      <label>Letters <input type="color" id="textColor" value="#3a3a3a" /></label>
+      <label>Lines <input type="color" id="lineColor" value="#b08d57" /></label>
+    </div>
+
+    <div class="check">
+      <input type="checkbox" id="showGrid" checked />
+      <label for="showGrid" style="margin:0;">Draw grid lines / cell boxes</label>
+    </div>
+    <div class="check">
+      <input type="checkbox" id="showNumbers" checked />
+      <label for="showNumbers" style="margin:0;">Show clue numbers (crossword)</label>
+    </div>
+    <div class="check" id="fillRow">
+      <input type="checkbox" id="fillLetters" checked />
+      <label for="fillLetters" style="margin:0;">Fill empty cells with random letters (word search)</label>
+    </div>
+
+    <button class="action" id="generate" type="button">Generate Puzzle</button>
+    <button class="action secondary" id="regenerate" type="button" style="margin-top:8px;">Shuffle / Try another layout</button>
+
+    <div id="warn" class="warn"></div>
+  </div>
+
+  <!-- ============ PREVIEW ============ -->
+  <div class="panel">
+    <div class="preview-head">
+      <h2 style="border:none;margin:0;">Preview <span class="tag" id="sizeTag" style="display:none;"></span></h2>
+      <div style="font-size:.78rem;color:#9a8f80;">checkerboard = transparent</div>
+    </div>
+
+    <div class="preview-area" id="previewArea">
+      <span class="empty-note">Enter words and press <strong>Generate Puzzle</strong>.</span>
+    </div>
+
+    <div class="btn-grid" id="downloadRow" style="display:none;">
+      <button class="action secondary" id="dlPuzzle" type="button">⬇ Download puzzle PNG</button>
+      <button class="action secondary" id="dlSolution" type="button">⬇ Download solution PNG</button>
+    </div>
+
+    <div class="clues" id="cluesBox">
+      <div class="preview-head">
+        <h3 style="margin:0;">Clues</h3>
+        <button class="action secondary" id="dlClues" type="button" style="width:auto;margin:0;padding:6px 12px;font-size:.8rem;">⬇ Save clues (.txt)</button>
+      </div>
+      <div class="clue-cols">
+        <div>
+          <h3>Across</h3>
+          <ol id="acrossList"></ol>
+        </div>
+        <div>
+          <h3>Down</h3>
+          <ol id="downList"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   STATE
+============================================================ */
+let puzzleType = "crossword";
+let lastLayout = null;          // current placed layout (for redraw / solution)
+let lastSeed = 1;
+
+/* ============================================================
+   INPUT PARSING
+============================================================ */
+function sanitize(raw) {
+  // keep letters only, uppercase
+  return raw.toUpperCase().replace(/[^A-Z]/g, "");
+}
+
+function parseInput() {
+  const lines = document.getElementById("words").value.split("\n");
+  const entries = [];
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    let word = trimmed, clue = "";
+    const idx = trimmed.indexOf(":");
+    if (idx !== -1) {
+      word = trimmed.slice(0, idx);
+      clue = trimmed.slice(idx + 1).trim();
+    }
+    const clean = sanitize(word);
+    if (clean.length >= 2) entries.push({ word: clean, clue, raw: word.trim() });
+  }
+  // de-duplicate by word, keep first clue
+  const seen = new Set();
+  return entries.filter(e => {
+    if (seen.has(e.word)) return false;
+    seen.add(e.word);
+    return true;
+  });
+}
+
+/* ============================================================
+   SEEDED RANDOM (so "shuffle" gives different but reproducible layouts)
+============================================================ */
+function makeRng(seed) {
+  let s = seed >>> 0;
+  return function () {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+function shuffle(arr, rng) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* ============================================================
+   CROSSWORD GENERATION
+   Greedy interlock: place first word, then try to cross each
+   remaining word through an existing letter.
+============================================================ */
+function generateCrossword(entries, seed) {
+  const rng = makeRng(seed);
+  // try several orderings, keep the most compact that places the most words
+  let best = null;
+  for (let attempt = 0; attempt < 60; attempt++) {
+    let order;
+    if (attempt === 0) {
+      order = entries.slice().sort((a, b) => b.word.length - a.word.length);
+    } else {
+      order = shuffle(entries, makeRng(seed + attempt * 101));
+    }
+    const result = placeCrossword(order);
+    if (!result) continue;
+    const score = scoreCrossword(result);
+    if (!best || score > best.score) best = { ...result, score };
+  }
+  return best;
+}
+
+function scoreCrossword(r) {
+  // prefer more placed words, then more crossings, then compactness
+  const area = (r.maxX - r.minX + 1) * (r.maxY - r.minY + 1);
+  return r.placed.length * 1000 + r.crossings * 50 - area;
+}
+
+function placeCrossword(order) {
+  const grid = new Map();              // "x,y" -> letter
+  const placed = [];
+  let crossings = 0;
+  const key = (x, y) => x + "," + y;
+
+  function canPlace(word, x, y, dir) {
+    // dir: [dx,dy]; ensure no bad adjacencies
+    const [dx, dy] = dir;
+    let touched = 0;
+    for (let i = 0; i < word.length; i++) {
+      const cx = x + dx * i, cy = y + dy * i;
+      const existing = grid.get(key(cx, cy));
+      if (existing) {
+        if (existing !== word[i]) return false;
+        touched++;
+      } else {
+        // cell empty: neighbours perpendicular must be empty
+        if (dx === 0) { // vertical word -> check left/right
+          if (grid.get(key(cx - 1, cy)) || grid.get(key(cx + 1, cy))) return false;
+        } else { // horizontal -> check up/down
+          if (grid.get(key(cx, cy - 1)) || grid.get(key(cx, cy + 1))) return false;
+        }
+      }
+    }
+    // ends must not abut another letter (no merged words)
+    const beforeX = x - dx, beforeY = y - dy;
+    const afterX = x + dx * word.length, afterY = y + dy * word.length;
+    if (grid.get(key(beforeX, beforeY))) return false;
+    if (grid.get(key(afterX, afterY))) return false;
+    return touched > 0 || placed.length === 0;
+  }
+
+  function commit(entry, x, y, dir) {
+    const [dx, dy] = dir;
+    let crossHere = 0;
+    for (let i = 0; i < entry.word.length; i++) {
+      const cx = x + dx * i, cy = y + dy * i;
+      if (grid.get(key(cx, cy))) crossHere++;
+      grid.set(key(cx, cy), entry.word[i]);
+    }
+    crossings += crossHere;
+    placed.push({ ...entry, x, y, dir: dx === 1 ? "across" : "down" });
+  }
+
+  // first word horizontal at origin
+  commit(order[0], 0, 0, [1, 0]);
+
+  for (let w = 1; w < order.length; w++) {
+    const entry = order[w];
+    let positioned = false;
+    // try to cross through existing letters
+    outer:
+    for (let i = 0; i < entry.word.length && !positioned; i++) {
+      const ch = entry.word[i];
+      for (const p of placed) {
+        for (let j = 0; j < p.word.length; j++) {
+          if (p.word[j] !== ch) continue;
+          const px = p.x + (p.dir === "across" ? j : 0);
+          const py = p.y + (p.dir === "down" ? j : 0);
+          // place perpendicular to p
+          const dir = p.dir === "across" ? [0, 1] : [1, 0];
+          const x = px - dir[0] * i;
+          const y = py - dir[1] * i;
+          if (canPlace(entry.word, x, y, dir)) {
+            commit(entry, x, y, dir);
+            positioned = true;
+            break outer;
+          }
+        }
+      }
+    }
+    // if it couldn't interlock, skip it (return partial; scoring handles it)
+  }
+
+  if (placed.length === 0) return null;
+
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const k of grid.keys()) {
+    const [x, y] = k.split(",").map(Number);
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+  }
+  return { grid, placed, crossings, minX, minY, maxX, maxY };
+}
+
+/* number the crossword cells for clues */
+function numberCrossword(layout) {
+  const starts = new Map(); // "x,y" -> number
+  // collect starting cells, sort top-to-bottom, left-to-right
+  const startCells = [];
+  for (const p of layout.placed) {
+    const k = p.x + "," + p.y;
+    if (!startCells.find(c => c.k === k)) startCells.push({ k, x: p.x, y: p.y });
+  }
+  startCells.sort((a, b) => (a.y - b.y) || (a.x - b.x));
+  let n = 1;
+  for (const c of startCells) starts.set(c.k, n++);
+  const across = [], down = [];
+  for (const p of layout.placed) {
+    const num = starts.get(p.x + "," + p.y);
+    const item = { num, word: p.word, clue: p.clue };
+    (p.dir === "across" ? across : down).push(item);
+  }
+  across.sort((a, b) => a.num - b.num);
+  down.sort((a, b) => a.num - b.num);
+  return { starts, across, down };
+}
+
+/* ============================================================
+   WORD SEARCH GENERATION
+============================================================ */
+function generateWordSearch(entries, seed, fill) {
+  const rng = makeRng(seed);
+  const words = entries.map(e => e.word);
+  const longest = Math.max(...words.map(w => w.length));
+  // grid size: enough room
+  let size = Math.max(longest, Math.ceil(Math.sqrt(words.join("").length * 1.7)) + 1);
+  size = Math.max(size, longest);
+
+  const DIRS = [
+    [1, 0], [0, 1], [1, 1], [-1, 1],
+    [-1, 0], [0, -1], [-1, -1], [1, -1]
+  ];
+
+  let grid, placedWords;
+  for (let attempt = 0; attempt < 200; attempt++) {
+    grid = Array.from({ length: size }, () => Array(size).fill(""));
+    placedWords = [];
+    const ordered = shuffle(words, makeRng(seed + attempt));
+    let ok = true;
+    for (const word of ordered) {
+      if (!placeWordSearch(grid, word, size, DIRS, makeRng(seed + attempt * 13 + word.length))) {
+        ok = false; break;
+      }
+      // record placement
+    }
+    if (ok) {
+      // re-run placement capturing coordinates
+      grid = Array.from({ length: size }, () => Array(size).fill(""));
+      placedWords = [];
+      let allPlaced = true;
+      for (const word of ordered) {
+        const pos = placeWordSearchTracked(grid, word, size, DIRS, makeRng(seed + attempt * 13 + word.length + 7));
+        if (!pos) { allPlaced = false; break; }
+        placedWords.push(pos);
+      }
+      if (allPlaced) break;
+    }
+    if (attempt === 199) {
+      // grow grid and reset
+      size++;
+      attempt = -1;
+    }
+  }
+
+  // fill blanks
+  const ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const fillGrid = grid.map(row => row.slice());
+  if (fill) {
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++)
+        if (!fillGrid[y][x]) fillGrid[y][x] = ALPHA[Math.floor(rng() * 26)];
+  }
+  return { size, grid: fillGrid, solutionGrid: grid, placedWords, words };
+}
+
+function placeWordSearch(grid, word, size, DIRS, rng) {
+  for (let tries = 0; tries < 300; tries++) {
+    const dir = DIRS[Math.floor(rng() * DIRS.length)];
+    const x = Math.floor(rng() * size);
+    const y = Math.floor(rng() * size);
+    if (fits(grid, word, x, y, dir, size)) return true;
+  }
+  return false;
+}
+function placeWordSearchTracked(grid, word, size, DIRS, rng) {
+  for (let tries = 0; tries < 400; tries++) {
+    const dir = DIRS[Math.floor(rng() * DIRS.length)];
+    const x = Math.floor(rng() * size);
+    const y = Math.floor(rng() * size);
+    if (fits(grid, word, x, y, dir, size)) {
+      const cells = [];
+      for (let i = 0; i < word.length; i++) {
+        const cx = x + dir[0] * i, cy = y + dir[1] * i;
+        grid[cy][cx] = word[i];
+        cells.push([cx, cy]);
+      }
+      return { word, cells, x, y, dir };
+    }
+  }
+  return null;
+}
+function fits(grid, word, x, y, dir, size) {
+  for (let i = 0; i < word.length; i++) {
+    const cx = x + dir[0] * i, cy = y + dir[1] * i;
+    if (cx < 0 || cy < 0 || cx >= size || cy >= size) return false;
+    const cell = grid[cy][cx];
+    if (cell && cell !== word[i]) return false;
+  }
+  return true;
+}
+
+/* ============================================================
+   RENDERING (Canvas, transparent background)
+============================================================ */
+function getStyle() {
+  return {
+    cell: clampNum(document.getElementById("cellSize").value, 20, 120, 44),
+    font: clampNum(document.getElementById("fontSize").value, 8, 90, 22),
+    textColor: document.getElementById("textColor").value,
+    lineColor: document.getElementById("lineColor").value,
+    showGrid: document.getElementById("showGrid").checked,
+    showNumbers: document.getElementById("showNumbers").checked,
+  };
+}
+function clampNum(v, min, max, def) {
+  const n = parseInt(v, 10);
+  if (isNaN(n)) return def;
+  return Math.max(min, Math.min(max, n));
+}
+
+function renderCrossword(layout, { showSolution }) {
+  const st = getStyle();
+  const cols = layout.maxX - layout.minX + 1;
+  const rows = layout.maxY - layout.minY + 1;
+  const pad = Math.ceil(st.cell * 0.15);
+  const W = cols * st.cell + pad * 2;
+  const H = rows * st.cell + pad * 2;
+  const scale = window.devicePixelRatio > 1 ? 2 : 2; // crisp export
+  const canvas = document.createElement("canvas");
+  canvas.width = W * scale;
+  canvas.height = H * scale;
+  canvas.style.width = W + "px";
+  canvas.style.height = H + "px";
+  const ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
+  ctx.clearRect(0, 0, W, H); // transparent
+
+  const numbering = numberCrossword(layout);
+
+  // map of filled cells
+  const cellAt = (gx, gy) => layout.grid.get(gx + "," + gy);
+
+  for (let gy = layout.minY; gy <= layout.maxY; gy++) {
+    for (let gx = layout.minX; gx <= layout.maxX; gx++) {
+      const letter = cellAt(gx, gy);
+      if (!letter) continue;
+      const px = (gx - layout.minX) * st.cell + pad;
+      const py = (gy - layout.minY) * st.cell + pad;
+
+      if (st.showGrid) {
+        ctx.strokeStyle = st.lineColor;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(px + 0.5, py + 0.5, st.cell, st.cell);
+      }
+
+      // clue number
+      if (st.showNumbers) {
+        const num = numbering.starts.get(gx + "," + gy);
+        if (num) {
+          ctx.fillStyle = st.textColor;
+          ctx.font = `${Math.round(st.font * 0.42)}px Georgia, serif`;
+          ctx.textAlign = "left";
+          ctx.textBaseline = "top";
+          ctx.fillText(num, px + 3, py + 2);
+        }
+      }
+
+      if (showSolution) {
+        ctx.fillStyle = st.textColor;
+        ctx.font = `${st.font}px Georgia, serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(letter, px + st.cell / 2, py + st.cell / 2 + st.font * 0.05);
+      }
+    }
+  }
+  return canvas;
+}
+
+function renderWordSearch(ws, { showSolution }) {
+  const st = getStyle();
+  const size = ws.size;
+  const pad = Math.ceil(st.cell * 0.15);
+  const W = size * st.cell + pad * 2;
+  const H = size * st.cell + pad * 2;
+  const scale = 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = W * scale;
+  canvas.height = H * scale;
+  canvas.style.width = W + "px";
+  canvas.style.height = H + "px";
+  const ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
+  ctx.clearRect(0, 0, W, H);
+
+  // solution highlight cells
+  const solSet = new Set();
+  if (showSolution) {
+    for (const p of ws.placedWords)
+      for (const [cx, cy] of p.cells) solSet.add(cx + "," + cy);
+  }
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const letter = ws.grid[y][x];
+      if (!letter) continue;
+      const px = x * st.cell + pad;
+      const py = y * st.cell + pad;
+
+      if (showSolution && solSet.has(x + "," + y)) {
+        ctx.fillStyle = hexToRgba(st.lineColor, 0.28);
+        ctx.fillRect(px, py, st.cell, st.cell);
+      }
+
+      if (st.showGrid) {
+        ctx.strokeStyle = st.lineColor;
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(px + 0.5, py + 0.5, st.cell, st.cell);
+      }
+
+      ctx.fillStyle = st.textColor;
+      ctx.font = `${st.font}px Georgia, serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(letter, px + st.cell / 2, py + st.cell / 2 + st.font * 0.05);
+    }
+  }
+  return canvas;
+}
+
+function hexToRgba(hex, a) {
+  const m = hex.replace("#", "");
+  const r = parseInt(m.substring(0, 2), 16);
+  const g = parseInt(m.substring(2, 4), 16);
+  const b = parseInt(m.substring(4, 6), 16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+/* ============================================================
+   ORCHESTRATION
+============================================================ */
+function generate(newSeed) {
+  const entries = parseInput();
+  const warn = document.getElementById("warn");
+  warn.textContent = "";
+
+  if (entries.length < 2) {
+    warn.textContent = "Please enter at least 2 words (2+ letters each).";
+    return;
+  }
+  if (newSeed) lastSeed = Math.floor(Math.random() * 1e9) + 1;
+
+  if (puzzleType === "crossword") {
+    const layout = generateCrossword(entries, lastSeed);
+    if (!layout) { warn.textContent = "Could not build a crossword from these words."; return; }
+    lastLayout = { kind: "crossword", data: layout };
+    const skipped = entries.length - layout.placed.length;
+    if (skipped > 0) {
+      warn.textContent = `Note: ${skipped} word(s) couldn't interlock and were left out. Try "Shuffle" for a different layout.`;
+    }
+    drawPreview();
+    buildClues(layout);
+    document.getElementById("cluesBox").style.display = "block";
+  } else {
+    const ws = generateWordSearch(entries, lastSeed, document.getElementById("fillLetters").checked);
+    lastLayout = { kind: "wordsearch", data: ws };
+    drawPreview();
+    buildWordList(ws);
+    document.getElementById("cluesBox").style.display = "block";
+  }
+  document.getElementById("downloadRow").style.display = "grid";
+}
+
+function drawPreview() {
+  if (!lastLayout) return;
+  const area = document.getElementById("previewArea");
+  area.innerHTML = "";
+  let canvas;
+  if (lastLayout.kind === "crossword") {
+    canvas = renderCrossword(lastLayout.data, { showSolution: false });
+  } else {
+    canvas = renderWordSearch(lastLayout.data, { showSolution: false });
+  }
+  area.appendChild(canvas);
+  const tag = document.getElementById("sizeTag");
+  tag.style.display = "inline-block";
+  tag.textContent = `${canvas.style.width.replace("px","")} × ${canvas.style.height.replace("px","")} px`;
+}
+
+function buildClues(layout) {
+  const { across, down } = numberCrossword(layout);
+  document.getElementById("acrossList").innerHTML = "";
+  document.getElementById("downList").innerHTML = "";
+  const fill = (listEl, items) => {
+    listEl.innerHTML = "";
+    for (const it of items) {
+      const li = document.createElement("li");
+      li.value = it.num;
+      li.textContent = it.clue ? it.clue : `(${it.word.length} letters)`;
+      listEl.appendChild(li);
+    }
+  };
+  fill(document.getElementById("acrossList"), across);
+  fill(document.getElementById("downList"), down);
+}
+
+function buildWordList(ws) {
+  // for word search, just list the words to find
+  document.getElementById("acrossList").innerHTML = "";
+  document.getElementById("downList").innerHTML = "";
+  const half = Math.ceil(ws.words.length / 2);
+  const a = ws.words.slice(0, half), b = ws.words.slice(half);
+  const fill = (listEl, items) => {
+    for (const w of items) {
+      const li = document.createElement("li");
+      li.style.listStyle = "none";
+      li.textContent = w;
+      listEl.appendChild(li);
+    }
+  };
+  // relabel headings
+  document.querySelector("#cluesBox .clue-cols").previousElementSibling
+    .querySelector("h3").textContent = "Words to find";
+  const heads = document.querySelectorAll("#cluesBox .clue-cols h3");
+  heads[0].textContent = "Words";
+  heads[1].textContent = "";
+  fill(document.getElementById("acrossList"), a);
+  fill(document.getElementById("downList"), b);
+}
+
+/* ============================================================
+   DOWNLOADS
+============================================================ */
+function downloadCanvas(canvas, filename) {
+  canvas.toBlob(blob => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }, "image/png");
+}
+
+function downloadPuzzle() {
+  if (!lastLayout) return;
+  const canvas = lastLayout.kind === "crossword"
+    ? renderCrossword(lastLayout.data, { showSolution: false })
+    : renderWordSearch(lastLayout.data, { showSolution: false });
+  downloadCanvas(canvas, `wedding-${lastLayout.kind}-puzzle.png`);
+}
+function downloadSolution() {
+  if (!lastLayout) return;
+  const canvas = lastLayout.kind === "crossword"
+    ? renderCrossword(lastLayout.data, { showSolution: true })
+    : renderWordSearch(lastLayout.data, { showSolution: true });
+  downloadCanvas(canvas, `wedding-${lastLayout.kind}-solution.png`);
+}
+function downloadClues() {
+  if (!lastLayout) return;
+  let text = "";
+  if (lastLayout.kind === "crossword") {
+    const { across, down } = numberCrossword(lastLayout.data);
+    text += "ACROSS\n";
+    for (const it of across) text += `${it.num}. ${it.clue || "(" + it.word.length + " letters)"}  [${it.word}]\n`;
+    text += "\nDOWN\n";
+    for (const it of down) text += `${it.num}. ${it.clue || "(" + it.word.length + " letters)"}  [${it.word}]\n`;
+  } else {
+    text += "WORDS TO FIND\n";
+    for (const w of lastLayout.data.words) text += `- ${w}\n`;
+  }
+  const blob = new Blob([text], { type: "text/plain" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = `wedding-${lastLayout.kind}-clues.txt`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/* ============================================================
+   UI WIRING
+============================================================ */
+document.getElementById("typeSeg").addEventListener("click", e => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  puzzleType = btn.dataset.type;
+  document.querySelectorAll("#typeSeg button").forEach(b => b.classList.toggle("active", b === btn));
+  // toggle relevant hints
+  document.getElementById("wordsHint").style.display = puzzleType === "crossword" ? "block" : "none";
+  document.getElementById("fillRow").style.display = puzzleType === "wordsearch" ? "flex" : "none";
+  document.getElementById("showNumbers").parentElement.style.display = puzzleType === "crossword" ? "flex" : "none";
+});
+
+document.getElementById("generate").addEventListener("click", () => generate(true));
+document.getElementById("regenerate").addEventListener("click", () => generate(true));
+document.getElementById("dlPuzzle").addEventListener("click", downloadPuzzle);
+document.getElementById("dlSolution").addEventListener("click", downloadSolution);
+document.getElementById("dlClues").addEventListener("click", downloadClues);
+
+// live restyle when style controls change (no relayout)
+["cellSize","fontSize","textColor","lineColor","showGrid","showNumbers"].forEach(id => {
+  document.getElementById(id).addEventListener("input", () => { if (lastLayout) drawPreview(); });
+});
+document.getElementById("fillLetters").addEventListener("input", () => generate(false));
+
+document.getElementById("loadSample").addEventListener("click", () => {
+  document.getElementById("words").value =
+puzzleType === "crossword"
+? `BRIDE: She wears the dress
+GROOM: He waits at the altar
+LOVE: What this day is all about
+RINGS: Exchanged vows in gold
+VOWS: Promises made aloud
+TOAST: Raise a glass to the couple
+CAKE: Sweet tiered centrepiece
+DANCE: First one as newlyweds
+BOUQUET: Tossed to the crowd
+FOREVER: How long we'll last`
+: `BRIDE
+GROOM
+LOVE
+RINGS
+VOWS
+TOAST
+CAKE
+DANCE
+BOUQUET
+HONEYMOON
+CONFETTI
+CHAPEL
+ROMANCE
+CELEBRATION`;
+});
+
+// init hint visibility
+document.getElementById("fillRow").style.display = "none";
+</script>
+</body>
+</html>
